@@ -1,0 +1,26 @@
+# Visual Studio / C++ build output
+x64/
+Debug/
+Release/
+dist/
+*.obj
+*.pdb
+*.ilk
+*.ipdb
+*.iobj
+*.tlog
+*.log
+*.exe
+
+# IDE and OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+
+# generated output files
+passed.txt
+failed.txt
+results.txt

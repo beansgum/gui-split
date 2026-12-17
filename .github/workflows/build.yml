@@ -1,0 +1,60 @@
+name: Build C++/CLI GUI and Installer
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build C++/CLI Windows Forms application
+        run: msbuild StudentGrades.sln /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: Prepare dist folder with executable and VC++ runtime DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "x64\Release\StudentGrades.exe" "dist\StudentGrades.exe"
+          $redist = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\Enterprise\VC\Redist\MSVC" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+          if ($redist) {
+            $crtDir = Join-Path $redist.FullName "x64\Microsoft.VC143.CRT"
+            if (Test-Path $crtDir) {
+              Copy-Item (Join-Path $crtDir "*.dll") "dist\"
+            }
+          }
+          Get-ChildItem dist
+
+      - name: Build NSIS Windows installer
+        shell: pwsh
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) {
+            choco install nsis -y
+          }
+          & $nsis installer\installer.nsi
+
+      - name: Verify installer silent install on Windows
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "installer\StudentGradesSetup-v1.0.exe" -ArgumentList "/S" -Wait
+          $installed = "C:\Program Files\VVK\Collins_Olanrewaju\StudentGrades.exe"
+          if (-not (Test-Path $installed)) {
+            throw "Expected executable not found at $installed"
+          }
+          Get-ChildItem "C:\Program Files\VVK\Collins_Olanrewaju"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudentGradesSetup-v1.0
+          path: installer/StudentGradesSetup-v1.0.exe
